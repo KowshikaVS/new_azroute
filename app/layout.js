@@ -11,7 +11,6 @@ export const metadata = {
   description: 'Transform your future with expert-led learning',
   icons: {
     icon: [{ url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' }],
-    // Optional fallbacks; these will just upscale the same PNG
     shortcut: [{ url: '/favicon-32x32.png' }],
     apple: [{ url: '/favicon-32x32.png' }],
   },

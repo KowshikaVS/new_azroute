@@ -1,46 +1,47 @@
-import { supabase } from "@/lib/supabaseClient";
-import jwt from "jsonwebtoken";
-import { cookies } from "next/headers";
+"use client";
 
-export async function POST(request) {
-  try {
-    const { email, password } = await request.json();
+import { useState } from "react";
+import { signIn } from "next-auth/react";
+import { useRouter } from "next/navigation";
 
-    if (!email || !password) {
-      return new Response(JSON.stringify({ message: 'Email and password are required' }), { status: 400 });
+export default function LoginPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState("student");
+  const [error, setError] = useState("");
+  const router = useRouter();
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    setError("");
+    const res = await signIn("credentials", {
+      redirect: false,
+      email,
+      password,
+      role,
+    });
+
+    console.log("signIn result", res);
+    if (res?.ok) {
+      router.push("/dashboard/student/courses");
+    } else {
+      setError(res?.error || "Invalid credentials");
     }
-    
-    // Fetch student by email
-    const { data: student, error } = await supabase
-      .from('Students')
-      .select('Student_id, Student_name, email, password, mobile')
-      .eq('email', email)
-      .single();
-
-    if (error || !student || student.password !== password) {
-      return new Response(JSON.stringify({ message: 'Invalid email or password' }), { status: 401 });
-    }
-
-    // Create JWT
-    const token = jwt.sign({ id: student.Student_id }, process.env.JWT_SECRET, { expiresIn: "7d" });
-    
-    // Set HTTP-only cookie
-    cookies().set("auth-token", token, { httpOnly: true, path: "/" });
-
-    // Return student info without password
-    return new Response(JSON.stringify({
-      message: 'Login successful',
-      student: {
-        student_id: student.Student_id,
-        name: student.Student_name,
-        email: student.email,
-        mobile: student.mobile,
-      
-      }
-    }), { status: 200 });
-
-  } catch (err) {
-    console.error(err);
-    return new Response(JSON.stringify({ message: err.message || 'Internal server error' }), { status: 500 });
   }
+
+  return (
+    <div>
+      <h2>Login</h2>
+      <form onSubmit={handleLogin}>
+        <input value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email" />
+        <input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Password" />
+        <select value={role} onChange={e=>setRole(e.target.value)}>
+          <option value="student">Student</option>
+          <option value="teacher">Teacher</option>
+        </select>
+        <button type="submit">Sign in</button>
+      </form>
+      {error && <p style={{color:"red"}}>{error}</p>}
+    </div>
+  );
 }

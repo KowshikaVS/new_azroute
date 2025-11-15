@@ -1,53 +1,57 @@
-'use client';
+"use client";
 
 import { useState } from "react";
+import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
-// ✅ from /app/auth/student/login → /app/components/ui (go up 3 levels)
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { Button } from "../../../components/ui/button";
 import { Alert, AlertDescription } from "../../../components/ui/alert";
 
-// ✅ from /app/auth/student/login → /app/context
+// If you were using AuthContext to store student info, you can keep it, but NextAuth is the source of truth.
 import { useAuth } from "../../../context/AuthContext";
 
 export default function StudentLoginPage() {
   const router = useRouter();
-  const { setStudent } = useAuth(); // Update AuthContext on login
+  const { setStudent } = useAuth(); // optional: we'll update this after signIn if you still need it
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = async (e) => {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError("");
     setLoading(true);
 
     try {
-      const res = await fetch("/api/auth/student/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+      // Use NextAuth signIn with credentials provider
+      const res = await signIn("credentials", {
+        redirect: false,
+        email: formData.email,
+        password: formData.password,
+        role: "student", // keep role fixed for this page
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Login failed");
-
-      // Update context
-      setStudent(data.student);
-      // Optional: save in localStorage
-      localStorage.setItem("studentSession", JSON.stringify(data.student));
-
-      router.push("/dashboard/student");
+      // res structure: { error, status, ok, url }
+      if (res?.ok) {
+        // Optionally, you can fetch session or set your AuthContext
+        // But simply redirecting is often enough because SessionProvider will pick up the session
+        // If you want to also set your AuthContext (legacy), you could fetch /api/auth/session here and setStudent(...)
+        router.push("/dashboard/student/courses");
+      } else {
+        // signIn failed
+        setError(res?.error || "Invalid credentials");
+      }
     } catch (err) {
-      setError(err.message);
+      console.error("Login error:", err);
+      setError(err?.message || "Login failed");
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
     <div className="container mx-auto px-4 py-6 flex items-center justify-center min-h-[calc(100vh-5rem)]">
@@ -56,9 +60,10 @@ export default function StudentLoginPage() {
           <CardTitle className="text-2xl text-center">Student Login</CardTitle>
           <CardDescription className="text-center">Enter your credentials to access your account</CardDescription>
         </CardHeader>
+
         <CardContent>
           {error && (
-            <Alert variant="destructive">
+            <Alert variant="destructive" className="mb-4">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
